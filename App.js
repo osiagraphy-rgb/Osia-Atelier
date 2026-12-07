@@ -27,10 +27,16 @@ const OSIA_API_URL = 'https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM
   function readLook() { try { return JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'); } catch (e) { return null; } }
   function writeLook(o) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(o)); } catch (e) {} }
 
+  // The built-in favicon.png (see index.html) stays unless the logo icon from Drive really loads.
   function setIcon(href) {
-    var l = document.querySelector('link[rel="icon"]');
-    if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); }
-    l.href = href;
+    if (!href) return;
+    var im = new Image();
+    im.onload = function () {
+      var l = document.querySelector('link[rel="icon"]');
+      if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); }
+      l.href = href;
+    };
+    im.src = href;
   }
 
   function applyLook(o) {
@@ -108,6 +114,13 @@ const OSIA_API_URL = 'https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM
   google.script.run = runner(null, null, undefined);
 
   window.OSIA_BRIDGE = { url: API, configured: configured, call: call };
+
+  // Lets browsers offer "Install app" (needs manifest.webmanifest + icons + this worker, all served over https).
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
 
   // Fetch the saved look once, so a theme changed on another device shows up here too.
   if (configured) {
