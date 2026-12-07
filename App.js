@@ -7,7 +7,7 @@
  *    to doPost() in Api.gs, which only accepts the functions listed in apiMethods_().
  * 3) It also applies the saved theme / effects / browser icon (what doGet() used to write into the page).
  */
-const OSIA_API_URL = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE'; // e.g. https://script.google.com/macros/s/AKfycb.../exec
+const OSIA_API_URL = 'https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM34VjgvTuwdGRl1KXJthRveJ-x7-XMjN-iE5ZLphO0dUad7TtB/exec'; // e.g. https://script.google.com/macros/s/AKfycb.../exec
 
 (function () {
   'use strict';
