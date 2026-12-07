@@ -2,6 +2,7 @@
 <html lang="en" data-theme="noir">
 <head>
 <base target="_top">
+<script src="App.js"></script>
 <script>
 
 (function(){
@@ -79,7 +80,7 @@
     OD.step('check','server check started'+(why?' ('+why+')':''));
     var stop=function(){OD.running=false;OD.draw()};
     if(!OD.boot&&!OD.v1)OD.v1='Hindi nagsimula ang login check ng main script at walang nahuling error. Posibleng putol o kulang ang na-paste na Index.html (kopyahin ulit ang BUONG file), o na-block ang script ng browser.';
-    if(!(window.google&&google.script&&google.script.run)){OD.v2='Walang Apps Script (google.script.run). Buksan ang app sa mismong Web app URL na nagtatapos sa /exec, hindi bilang naka-save na file o preview.';OD.step('google.script.run','missing');stop();return}
+    if(!(window.google&&google.script&&google.script.run)){OD.v2='Walang koneksyon sa Apps Script. Siguraduhing na-load ang App.js at nakalagay ang tamang /exec link sa OSIA_API_URL.';OD.step('google.script.run','missing');stop();return}
     var t0=Date.now();
     call('ping',8000,function(r){
       OD.step('ping',r.timeout?'no answer in 8 s':r.ok?'answered in '+(Date.now()-t0)+' ms':'error: '+r.err);
