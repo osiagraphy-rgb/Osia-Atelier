@@ -1,118 +1,86 @@
 /**
- * Osia Atelier - App.js (for GitHub Pages)
+ * Osia Atelier - Api.gs
+ * Web API for the GitHub Pages version (docs: index.html + App.js).
  *
- * 1) PASTE YOUR APPS SCRIPT WEB APP LINK BELOW (Deploy > Manage deployments > Web app URL, it ends in /exec).
- * 2) The rest needs no editing. When the page is NOT opened inside Apps Script, this file recreates
- *    google.script.run on top of fetch(), so docs/index.html keeps working unchanged. Each call is sent
- *    to doPost() in Api.gs, which only accepts the functions listed in apiMethods_().
- * 3) It also applies the saved theme / effects / browser icon (what doGet() used to write into the page).
+ * Add this as a NEW file next to the existing Code.gs and Index.html in the Apps Script project.
+ * Code.gs and Index.html stay exactly as they are: every function listed below already lives in Code.gs,
+ * this file only makes them reachable over HTTPS. (If you ever merge it into Code.gs, delete the duplicates.)
  */
-const OSIA_API_URL = 'https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM34VjgvTuwdGRl1KXJthRveJ-x7-XMjN-iE5ZLphO0dUad7TtB/exec'; // e.g. https://script.google.com/macros/s/AKfycb.../exec
 
-(function () {
-  'use strict';
-
-  // Opened inside Apps Script itself (the old way)? The real google.script.run exists, nothing to do.
-  if (window.google && google.script && google.script.run) return;
-
-  var API = OSIA_API_URL;
-  var configured = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[\w-]+\/exec$/.test(API);
-
-  /* ---------- look: theme, effects, header-logo effect, browser icon ---------- */
-
-  var LOOK_KEY = 'osia_look';
-  var THEMES = ['atelier', 'noir', 'orchid', 'neon', 'rose'];
-  var HFX = ['off', 'notes', 'rings', 'bars', 'all'];
-
-  function readLook() { try { return JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'); } catch (e) { return null; } }
-  function writeLook(o) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(o)); } catch (e) {} }
-
-  function setIcon(href) {
-    var l = document.querySelector('link[rel="icon"]');
-    if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); }
-    l.href = href;
+/**
+ * The page on GitHub Pages sends POST {fn, args} here and gets {ok, result} or {ok:false, error} back.
+ * Only the functions listed in apiMethods_() can be called this way (internal helpers, resetAdminAccount()
+ * and clearLoginGuard() are NOT reachable). Login / session checks still happen inside each function.
+ */
+function doPost(e) {
+  let out;
+  try {
+    const raw = e && e.postData && e.postData.contents;
+    if (!raw) throw new Error('Empty request.');
+    const req = JSON.parse(raw);
+    const fn = String((req && req.fn) || '');
+    const methods = apiMethods_();
+    if (!Object.prototype.hasOwnProperty.call(methods, fn)) throw new Error('Unknown request.');
+    const args = Array.isArray(req.args) ? req.args : [];
+    if (args.length > 10) throw new Error('Too many arguments.');
+    const result = methods[fn].apply(null, args);
+    out = { ok: true, result: result === undefined ? null : result };
+  } catch (err) {
+    out = { ok: false, error: String((err && err.message) || err) };
   }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
 
-  function applyLook(o) {
-    if (!o) return;
-    var r = document.documentElement;
-    if (THEMES.indexOf(o.theme) >= 0) r.setAttribute('data-theme', o.theme);
-    if (HFX.indexOf(o.hfx) >= 0) r.setAttribute('data-hfx', o.hfx);
-    r.classList.toggle('nofx', o.fx === false);
-    if (o.icon) setIcon(o.icon);
-  }
+/** The whitelist of functions the page may call. Add a new public function here to make it reachable. */
+function apiMethods_() {
+  return {
+    getAuthState: getAuthState,
+    signUp: signUp,
+    getSecurityLog: getSecurityLog,
+    logIn: logIn,
+    logOut: logOut,
+    changeCredentials: changeCredentials,
+    saveSettings: saveSettings,
+    loadSettings: loadSettings,
+    saveLook: saveLook,
+    logExport: logExport,
+    getExports: getExports,
+    startUpload: startUpload,
+    uploadChunk: uploadChunk,
+    logMedia: logMedia,
+    getProjectVersion: getProjectVersion,
+    saveProject: saveProject,
+    loadProject: loadProject,
+    loadProjectV: loadProjectV,
+    newProject: newProject,
+    getMediaInfo: getMediaInfo,
+    readChunk: readChunk,
+    getDriveToken: getDriveToken,
+    getUploadConfig: getUploadConfig,
+    listArchives: listArchives,
+    restoreArchive: restoreArchive,
+    deleteArchive: deleteArchive,
+    saveBrands: saveBrands,
+    loadBrands: loadBrands,
+    getActiveLogo: getActiveLogo,
+    uploadHeaderLogo: uploadHeaderLogo,
+    listLogos: listLogos,
+    getLogoImage: getLogoImage,
+    setActiveLogo: setActiveLogo,
+    clearActiveLogo: clearActiveLogo,
+    deleteLogo: deleteLogo,
+    saveLogoIcon: saveLogoIcon,
+    getPublicLook: getPublicLook
+  };
+}
 
-  // Draw with the last known look straight away (no flash); first visit uses the same defaults as the server.
-  applyLook(readLook() || { theme: 'noir', fx: true, hfx: 'notes' });
-
-  /* ---------- the call to Apps Script ---------- */
-
-  function call(fn, args) {
-    if (!configured) {
-      return Promise.reject(new Error('App.js: paste your Apps Script web app link (the one ending in /exec) into OSIA_API_URL.'));
-    }
-    // text/plain keeps this a "simple" request, so the browser sends no CORS preflight (Apps Script cannot answer one).
-    return fetch(API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn: fn, args: args }),
-      redirect: 'follow'
-    }).then(function (res) {
-      return res.text();
-    }, function () {
-      throw new Error('Cannot reach the server. Check your internet connection and the link in App.js.');
-    }).then(function (text) {
-      var j = null;
-      try { j = JSON.parse(text); } catch (e) {}
-      if (!j || typeof j !== 'object') {
-        throw new Error('The server sent an unexpected answer. Make sure the web app is deployed for "Anyone", then try again.');
-      }
-      if (!j.ok) throw new Error(j.error || 'Server error.');
-      if (fn === 'saveLook') rememberLook(args);
-      return j.result;
-    });
-  }
-
-  // Same rules as saveLook() in Api.gs, so the next page load already draws the new look.
-  function rememberLook(args) {
-    var o = readLook() || {};
-    if (THEMES.indexOf(args[1]) >= 0) o.theme = args[1];
-    o.fx = !(args[2] === false || args[2] === 'false');
-    if (HFX.indexOf(args[3]) >= 0) o.hfx = args[3];
-    writeLook(o);
-  }
-
-  /* ---------- google.script.run look-alike ---------- */
-
-  // google.script.run.withSuccessHandler(ok).withFailureHandler(no).someFunction(a, b)
-  function runner(ok, no, user) {
-    return new Proxy({}, {
-      get: function (_, name) {
-        if (typeof name !== 'string' || name === 'then') return undefined;
-        if (name === 'withSuccessHandler') return function (f) { return runner(f, no, user); };
-        if (name === 'withFailureHandler') return function (f) { return runner(ok, f, user); };
-        if (name === 'withUserObject') return function (o) { return runner(ok, no, o); };
-        return function () {
-          var args = Array.prototype.slice.call(arguments);
-          call(name, args).then(
-            function (v) { if (typeof ok === 'function') ok(v, user); },
-            function (e) { if (typeof no === 'function') no(e, user); }
-          );
-        };
-      }
-    });
-  }
-
-  window.google = window.google || {};
-  google.script = google.script || {};
-  google.script.run = runner(null, null, undefined);
-
-  window.OSIA_BRIDGE = { url: API, configured: configured, call: call };
-
-  // Fetch the saved look once, so a theme changed on another device shows up here too.
-  if (configured) {
-    call('getPublicLook', []).then(function (o) {
-      if (o) { applyLook(o); writeLook(o); }
-    }).catch(function () {});
-  }
-})();
+/** Public: theme, effects switch and browser-icon link. Replaces what doGet() writes into the page before it draws. */
+function getPublicLook() {
+  const look = getLook_();
+  let icon = '';
+  try {
+    const id = PropertiesService.getScriptProperties().getProperty(LOGO_ICON_KEY);
+    if (id) icon = logoIconUrl_(id);
+  } catch (err) {}
+  return { theme: look.theme, fx: look.fx, hfx: look.hfx, icon: icon };
+}
