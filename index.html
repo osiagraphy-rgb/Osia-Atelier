@@ -6,6 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <meta name="description" content="Osia Atelier - Video Editor">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://drive.google.com">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Osia Atelier">
@@ -13,8 +16,8 @@
 <!-- Ang favicon, apple-touch-icon at manifest ay inilalagay ng script sa ibaba, galing sa logo ng Apps Script. -->
 
 <style>
-  :root { --bg:#0b0d12; --ink:#ece9e1; --gold:#cdb27a; }
-  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; transition:background .3s ease; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
   #app { position:fixed; inset:0; box-sizing:border-box; background:var(--bg);
     padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
@@ -22,15 +25,18 @@
   #splash { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--bg); transition:opacity .4s ease; }
   #splash.hide { opacity:0; pointer-events:none; }
   #logo { width:84px; height:84px; border-radius:20px; object-fit:contain; display:none; }
-  .spin { width:28px; height:28px; border:3px solid #262c3b; border-top-color:var(--gold); border-radius:50%; animation:r .9s linear infinite; }
+  .spin { width:28px; height:28px; border:3px solid var(--ring); border-top-color:var(--gold); border-radius:50%; animation:r .9s linear infinite; }
   @keyframes r { to { transform:rotate(360deg); } }
-  #slow { display:none; text-align:center; font-size:13px; color:#9097a8; line-height:1.6; padding:0 24px; }
+  #slow { display:none; text-align:center; font-size:13px; color:var(--mut); line-height:1.6; padding:0 24px; }
   #slow a { color:var(--gold); }
+  /* Guhit sa pinaka-taas (status bar area): sumusunod sa kulay ng header ng theme */
+  #topbar { position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--top); z-index:4; transition:background .3s ease; }
   #off { display:none; position:fixed; left:0; right:0; top:0; z-index:9; padding:8px 12px; text-align:center; background:#c9343c; color:#fff; font-size:13px; padding-top:calc(8px + env(safe-area-inset-top,0)); }
 </style>
 </head>
 <body>
 
+<div id="topbar"></div>
 <div id="off">Walang internet — kailangan ng koneksyon para gumana ang Osia Atelier.</div>
 
 <div id="splash">
@@ -66,6 +72,35 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   var off = $('off');
   function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
   addEventListener('online', net); addEventListener('offline', net); net();
+
+  /* ---------- Kulay ng taas (status bar) na sumusunod sa theme ng app ---------- */
+  // bg = canvas, top = header (paper), ink/gold/mut/ring para sa loading screen
+  var PAL = {
+    atelier: { bg:'#eceef2', top:'#ffffff', ink:'#1b2231', gold:'#233a66', mut:'#667085', ring:'#dfe3ea' },
+    noir:    { bg:'#0b0d12', top:'#141821', ink:'#ece9e1', gold:'#cdb27a', mut:'#9097a8', ring:'#262c3b' },
+    orchid:  { bg:'#f0edf5', top:'#ffffff', ink:'#241a2e', gold:'#5b2a6e', mut:'#6f6580', ring:'#e2dceb' },
+    neon:    { bg:'#070714', top:'#0f1022', ink:'#e8ecff', gold:'#22d3ee', mut:'#8f95c2', ring:'#262a52' },
+    rose:    { bg:'#f6eeee', top:'#ffffff', ink:'#2d1f22', gold:'#b76e79', mut:'#80666b', ring:'#ecdcdc' }
+  };
+  var TKEY = 'osia-theme';
+  function applyTheme(t, save) {
+    var p = PAL[t]; if (!p) return;
+    var r = document.documentElement.style;
+    r.setProperty('--bg', p.bg); r.setProperty('--top', p.top); r.setProperty('--ink', p.ink);
+    r.setProperty('--gold', p.gold); r.setProperty('--mut', p.mut); r.setProperty('--ring', p.ring);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', p.top);
+    if (save) { try { localStorage.setItem(TKEY, t); } catch (e) {} }
+  }
+  // Huling theme na natandaan (para tama agad ang kulay habang naglo-load)
+  try { applyTheme(localStorage.getItem(TKEY) || 'noir'); } catch (e) { applyTheme('noir'); }
+  // Tumatanggap ng theme mula sa app (postMessage). Kulay lang ang binabago nito.
+  addEventListener('message', function (e) {
+    var d = e && e.data;
+    if (!d || typeof d !== 'object' || typeof d.osiaTheme !== 'string') return;
+    if (!/(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin)) return;
+    applyTheme(d.osiaTheme, true);
+  });
 
   /* ---------- Icon galing sa logo ng Apps Script ---------- */
   var KEY = 'osia-icon', current = '';
@@ -118,8 +153,12 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   // 1) Gamitin agad ang huling naka-save na icon (mabilis)
   try { var c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && c.dataUrl) apply(c.dataUrl, c.id); } catch (e) {}
 
-  // 2) Kunin ang pinakabagong logo icon mula sa Apps Script
-  if (ICON_API && ICON_API.indexOf('http') === 0) {
+  // 2) Kunin ang pinakabagong logo icon mula sa Apps Script.
+  //    Naghihintay muna matapos mag-load ang app para hindi mag-agawan sa mobile data.
+  var iconDone = false;
+  function fetchIcon() {
+    if (iconDone) return; iconDone = true;
+    if (!(ICON_API && ICON_API.indexOf('http') === 0)) return;
     fetch(ICON_API, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.ok && j.dataUrl) {
         apply(j.dataUrl, j.id);
@@ -130,6 +169,8 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
       }
     }).catch(function (e) { console.warn('Osia icon: hindi nakuha ang Icon API', e); });
   }
+  frame.addEventListener('load', function () { setTimeout(fetchIcon, 600); });
+  setTimeout(fetchIcon, 8000); // fallback kung sobrang tagal ng app
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
