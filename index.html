@@ -77,13 +77,14 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     l.href = href;
   }
 
-  // Ginagawang eksaktong sukat ang icon (192, 512, 180)
+  // Ginagawang eksaktong sukat ang icon (192, 512, 180). Gumagana sa PNG, JPEG, WebP, GIF, SVG.
   function resize(img, size, fill) {
+    var iw = img.naturalWidth || img.width || size, ih = img.naturalHeight || img.height || size;
     var c = document.createElement('canvas'); c.width = c.height = size;
     var g = c.getContext('2d');
     if (fill) { g.fillStyle = fill; g.fillRect(0, 0, size, size); }
-    var s = Math.min(size / img.naturalWidth, size / img.naturalHeight);
-    var w = img.naturalWidth * s, h = img.naturalHeight * s;
+    var s = Math.min(size / iw, size / ih);
+    var w = iw * s, h = ih * s;
     g.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
     return c.toDataURL('image/png');
   }
@@ -110,6 +111,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
       };
       setLink('manifest', URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' })));
     };
+    img.onerror = function () { console.warn('Osia icon: hindi ma-decode ang image'); };
     img.src = dataUrl;
   }
 
@@ -123,9 +125,10 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
         apply(j.dataUrl, j.id);
         try { localStorage.setItem(KEY, JSON.stringify({ id: j.id, dataUrl: j.dataUrl })); } catch (e) {}
       } else {
+        console.warn('Osia icon: walang icon na ibinigay ng API', j);
         try { localStorage.removeItem(KEY); } catch (e) {}
       }
-    }).catch(function () {});
+    }).catch(function (e) { console.warn('Osia icon: hindi nakuha ang Icon API', e); });
   }
 
   if ('serviceWorker' in navigator) {
