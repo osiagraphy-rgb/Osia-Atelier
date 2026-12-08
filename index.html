@@ -24,7 +24,7 @@
   iframe#studio { width:100%; height:100%; border:0; display:block; background:var(--bg); }
   #splash { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--bg); transition:opacity .4s ease; }
   #splash.hide { opacity:0; pointer-events:none; }
-  #logo { width:84px; height:84px; border-radius:20px; object-fit:contain; display:none; }
+  #logo { display:none; width:auto; height:auto; max-width:min(260px,70vw); max-height:140px; object-fit:contain; }
   .spin { width:28px; height:28px; border:3px solid var(--ring); border-top-color:var(--gold); border-radius:50%; animation:r .9s linear infinite; }
   @keyframes r { to { transform:rotate(360deg); } }
   #slow { display:none; text-align:center; font-size:13px; color:var(--mut); line-height:1.6; padding:0 24px; }
@@ -132,7 +132,6 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
       var i192 = resize(img, 192), i512 = resize(img, 512), i180 = resize(img, 180, '#0b0d12');
       setLink('icon', i192, { type: 'image/png' });
       setLink('apple-touch-icon', i180);
-      logo.src = i192; logo.style.display = 'block';
       // Manifest na binubuo ng page para gamitin ang logo bilang install icon
       var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
       var m = {
@@ -150,8 +149,13 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     img.src = dataUrl;
   }
 
-  // 1) Gamitin agad ang huling naka-save na icon (mabilis)
-  try { var c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && c.dataUrl) apply(c.dataUrl, c.id); } catch (e) {}
+  // Ang loading screen ay gumagamit ng BUONG logo (hindi ang square icon na naka-crop)
+  function showLogo(u) { if (u) { logo.src = u; logo.style.display = 'block'; } }
+
+  // 1) Gamitin agad ang huling naka-save na icon at logo (mabilis)
+  var cached = null;
+  try { cached = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (cached && cached.dataUrl) { apply(cached.dataUrl, cached.id); showLogo(cached.logo); }
 
   // 2) Kunin ang pinakabagong logo icon mula sa Apps Script.
   //    Naghihintay muna matapos mag-load ang app para hindi mag-agawan sa mobile data.
@@ -159,16 +163,21 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   function fetchIcon() {
     if (iconDone) return; iconDone = true;
     if (!(ICON_API && ICON_API.indexOf('http') === 0)) return;
-    fetch(ICON_API, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    // Kung hindi nagbago ang logo, maliit na sagot lang ang ibabalik (hindi na ipapadala ulit ang mga larawan)
+    var url = ICON_API + (cached && cached.id && cached.logo ? (ICON_API.indexOf('?') < 0 ? '?' : '&') + 'have=' + encodeURIComponent(cached.id) : '');
+    fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.same) return;
       if (j && j.ok && j.dataUrl) {
-        apply(j.dataUrl, j.id);
-        try { localStorage.setItem(KEY, JSON.stringify({ id: j.id, dataUrl: j.dataUrl })); } catch (e) {}
+        apply(j.dataUrl, j.id); showLogo(j.logo);
+        try { localStorage.setItem(KEY, JSON.stringify({ id: j.id, dataUrl: j.dataUrl, logo: j.logo || '' })); } catch (e) {}
       } else {
         console.warn('Osia icon: walang icon na ibinigay ng API', j);
         try { localStorage.removeItem(KEY); } catch (e) {}
       }
     }).catch(function (e) { console.warn('Osia icon: hindi nakuha ang Icon API', e); });
   }
+  // Unang bukas (walang naka-save): kunin agad. Susunod na bukas: maghintay muna matapos mag-load ang app.
+  if (!cached || !cached.dataUrl) fetchIcon();
   frame.addEventListener('load', function () { setTimeout(fetchIcon, 600); });
   setTimeout(fetchIcon, 8000); // fallback kung sobrang tagal ng app
 
