@@ -5,6 +5,10 @@
 <title>Osia Atelier</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
+<!-- STATIC manifest: kailangan ito para ma-install bilang totoong app (walang Chrome badge) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
 <meta name="description" content="Osia Atelier - Video Editor">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -13,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Osia Atelier">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<!-- Ang favicon, apple-touch-icon at manifest ay inilalagay ng script sa ibaba, galing sa logo ng Apps Script. -->
+<!-- Ang favicon at apple-touch-icon ay pinapalitan ng script sa ibaba ng logo galing sa Apps Script. Ang install icon ay ang file na icon-512.png. -->
 
 <style>
   :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; }
@@ -129,21 +133,9 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     var img = new Image();
     img.onload = function () {
       current = id;
-      var i192 = resize(img, 192), i512 = resize(img, 512), i180 = resize(img, 180, '#0b0d12');
+      var i192 = resize(img, 192), i180 = resize(img, 180, '#0b0d12');
       setLink('icon', i192, { type: 'image/png' });
       setLink('apple-touch-icon', i180);
-      // Manifest na binubuo ng page para gamitin ang logo bilang install icon
-      var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
-      var m = {
-        name: 'Osia Atelier', short_name: 'Osia Atelier', description: 'Osia Atelier - Video Editor',
-        id: base, start_url: base, scope: base, display: 'standalone', orientation: 'any',
-        background_color: '#0b0d12', theme_color: '#0b0d12',
-        icons: [
-          { src: i192, sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: i512, sizes: '512x512', type: 'image/png', purpose: 'any' }
-        ]
-      };
-      setLink('manifest', URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' })));
     };
     img.onerror = function () { console.warn('Osia icon: hindi ma-decode ang image'); };
     img.src = dataUrl;
