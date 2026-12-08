@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Osia Atelier</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<meta name="description" content="Osia Atelier - Video Editor">
+
+<!-- PWA / install -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Osia Atelier">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+  :root { --bg:#0b0d12; --ink:#ece9e1; --gold:#cdb27a; }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
+
+  /* Ang app frame: puno ang screen, may safe-area para sa notch / status bar */
+  #app {
+    position:fixed; inset:0;
+    padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+    box-sizing:border-box; background:var(--bg);
+  }
+  iframe#studio { width:100%; height:100%; border:0; display:block; background:var(--bg); }
+
+  /* Loading screen (nawawala kapag na-load na ang app) */
+  #splash {
+    position:fixed; inset:0; z-index:5; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px; background:var(--bg);
+    transition:opacity .4s ease;
+  }
+  #splash.hide { opacity:0; pointer-events:none; }
+  #splash img { width:84px; height:84px; border-radius:20px; }
+  .spin { width:28px; height:28px; border:3px solid #262c3b; border-top-color:var(--gold); border-radius:50%; animation:r 0.9s linear infinite; }
+  @keyframes r { to { transform:rotate(360deg); } }
+  #slow { display:none; text-align:center; font-size:13px; color:#9097a8; line-height:1.6; padding:0 24px; }
+  #slow a { color:var(--gold); }
+  #off { display:none; position:fixed; left:0; right:0; top:0; z-index:9; padding:8px 12px; text-align:center;
+         background:#c9343c; color:#fff; font-size:13px; padding-top:calc(8px + env(safe-area-inset-top,0)); }
+</style>
+</head>
+<body>
+
+<div id="off">Walang internet — kailangan ng koneksyon para gumana ang Osia Atelier.</div>
+
+<div id="splash">
+  <img src="icon-192.png" alt="Osia Atelier">
+  <div class="spin"></div>
+  <div id="slow">Matagal ang pag-load… <br>
+    <a id="direct" href="#">Buksan nang direkta</a>
+  </div>
+</div>
+
+<div id="app">
+  <!-- Ito ang Apps Script web app mo. Hindi ginagalaw ang Code.gs / Index.html. -->
+  <iframe id="studio"
+    title="Osia Atelier"
+    src="https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM34VjgvTuwdGRl1KXJthRveJ-x7-XMjN-iE5ZLphO0dUad7TtB/exec"
+    allow="fullscreen; autoplay; camera; microphone; display-capture; clipboard-read; clipboard-write; screen-wake-lock; web-share; picture-in-picture; encrypted-media"
+    allowfullscreen
+    referrerpolicy="no-referrer-when-downgrade"></iframe>
+</div>
+
+<script>
+(function () {
+  var URL_ = document.getElementById('studio').src;
+  var splash = document.getElementById('splash');
+  var slow = document.getElementById('slow');
+  document.getElementById('direct').href = URL_;
+
+  // Itago ang splash kapag na-load na ang iframe
+  document.getElementById('studio').addEventListener('load', function () {
+    splash.classList.add('hide');
+    setTimeout(function () { splash.style.display = 'none'; }, 450);
+  });
+  // Kung ang tagal, ipakita ang link na "Buksan nang direkta"
+  setTimeout(function () { slow.style.display = 'block'; }, 9000);
+
+  // Offline banner
+  var off = document.getElementById('off');
+  function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
+  window.addEventListener('online', net); window.addEventListener('offline', net); net();
+
+  // Service worker (kailangan para ma-install bilang app)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
