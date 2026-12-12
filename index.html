@@ -155,7 +155,7 @@
     </div>
   </div>
 
-  <div id="slow">Taking longer than usual…<br><a id="direct" href="#">Open directly</a></div>
+  <div id="slow">Taking longer than usual…<br><a id="direct" href="#" style="cursor:pointer">Try again</a></div>
 </div>
 
 <!-- Reload symbol na lalabas lang kapag nag-pull/refresh -->
@@ -184,7 +184,14 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   var $ = function (id) { return document.getElementById(id); };
   var frame = $('studio'), splash = $('splash'), slow = $('slow'), logo = $('logo');
   var APP_SRC = frame.getAttribute('src');
-  $('direct').href = frame.src;
+  // "Try again": ire-reload lang ang iframe, hindi na binubuksan ang Apps Script link
+  $('direct').addEventListener('click', function (e) {
+    e.preventDefault();
+    if (!navigator.onLine) { net(); return; }
+    replaySplash();
+    frame.removeAttribute('src');
+    frame.setAttribute('src', APP_SRC);
+  });
 
   /* ---------- Intro / loading screen ---------- */
   var MIN_SPLASH = 1800;   // pinakamaikling tagal ng intro (ms) para makita ang animation. Gawing 0 kung gusto mo agad.
