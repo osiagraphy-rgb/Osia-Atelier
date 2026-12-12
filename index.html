@@ -27,13 +27,82 @@
   #app { position:fixed; inset:0; box-sizing:border-box; background:var(--bg);
     padding: calc(env(safe-area-inset-top,0px) + var(--pullh)) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
   iframe#studio { width:100%; height:100%; border:0; display:block; background:var(--bg); }
-  #splash { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--bg); transition:opacity .4s ease; }
-  #splash.hide { opacity:0; pointer-events:none; }
-  #logo { display:none; width:auto; height:auto; max-width:min(260px,70vw); max-height:140px; object-fit:contain; }
-  .spin { width:28px; height:28px; border:3px solid var(--ring); border-top-color:var(--gold); border-radius:50%; animation:r .9s linear infinite; }
   @keyframes r { to { transform:rotate(360deg); } }
-  #slow { display:none; text-align:center; font-size:13px; color:var(--mut); line-height:1.6; padding:0 24px; }
+
+  /* ====================== INTRO / LOADING SCREEN ====================== */
+  #splash { position:fixed; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; background:var(--bg); overflow:hidden; transition:opacity .65s ease; }
+  #splash.hide { opacity:0; pointer-events:none; }
+
+  /* Ilaw sa likod (aurora) at lumulutang na alikabok na ginto */
+  .aura { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .aura::before, .aura::after { content:""; position:absolute; width:80vmax; height:80vmax; border-radius:50%; background:radial-gradient(circle, var(--gold) 0%, transparent 65%); will-change:transform; }
+  .aura::before { left:-34vmax; top:-34vmax; opacity:.15; animation:drift 14s ease-in-out infinite alternate; }
+  .aura::after  { right:-38vmax; bottom:-38vmax; opacity:.10; animation:drift 18s ease-in-out infinite alternate-reverse; }
+  @keyframes drift { to { transform:translate(12vmax,8vmax) scale(1.15); } }
+  .particles { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .particles i { position:absolute; bottom:-12px; left:var(--x); width:var(--s); height:var(--s); border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold); opacity:0; animation:rise var(--d) linear var(--dl) infinite; }
+  @keyframes rise { 0% { transform:translate(0,0); opacity:0; } 15% { opacity:.75; } 100% { transform:translate(var(--dx),-110vh); opacity:0; } }
+
+  .stage { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; padding:0 24px 4vh; box-sizing:border-box; max-width:100%; transition:transform .65s cubic-bezier(.4,0,.2,1), opacity .65s ease; }
+  #splash.hide .stage { transform:scale(1.08); opacity:0; }
+
+  /* Logo + mga singsing */
+  .emblem { position:relative; width:210px; height:210px; display:grid; place-items:center; margin-bottom:28px; animation:float 5s ease-in-out infinite; }
+  @keyframes float { 50% { transform:translateY(-7px); } }
+  .glow { position:absolute; inset:-32px; border-radius:50%; background:radial-gradient(circle, var(--gold) 0%, transparent 65%); opacity:.22; animation:breathe 3.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform:scale(1.15); opacity:.34; } }
+  .ring { position:absolute; inset:14px; border-radius:50%; border:1px solid var(--gold); opacity:0; animation:pulse 3s ease-out infinite; }
+  .ring.r2 { animation-delay:1.5s; }
+  @keyframes pulse { 0% { transform:scale(.82); opacity:.55; } 100% { transform:scale(1.32); opacity:0; } }
+  .arc { position:absolute; inset:6px; border-radius:50%; opacity:0;
+    background:conic-gradient(from 0deg, transparent 0 62%, var(--gold) 100%);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+            mask:radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    animation:r 1.6s linear infinite, fadeIn .6s ease .4s forwards; }
+  @keyframes fadeIn { to { opacity:1; } }
+  .disc { position:relative; width:168px; height:168px; border-radius:50%; display:grid; place-items:center; overflow:hidden; box-sizing:border-box;
+    background:radial-gradient(circle at 30% 25%, rgba(255,255,255,.10), transparent 55%), var(--top);
+    border:1px solid var(--ring); box-shadow:0 18px 50px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.04);
+    animation:discIn 1s cubic-bezier(.2,.9,.25,1.15) both; }
+  @keyframes discIn { 0% { opacity:0; transform:scale(.55) rotate(-8deg); filter:blur(10px); } 100% { opacity:1; transform:none; filter:blur(0); } }
+  .disc::after { content:""; position:absolute; inset:-20%; pointer-events:none; background:linear-gradient(105deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%); transform:translateX(-120%); animation:sheen 3.4s ease-in-out 1.1s infinite; }
+  @keyframes sheen { 0% { transform:translateX(-120%); } 55%, 100% { transform:translateX(120%); } }
+  #logo { display:none; width:auto; height:auto; max-width:128px; max-height:96px; object-fit:contain; }
+  #splash.has-logo #logo { display:block; animation:logoIn .9s cubic-bezier(.2,.9,.25,1) .35s both; }
+  #mono { font-family:Georgia, "Times New Roman", serif; font-size:76px; font-weight:600; line-height:1; color:var(--gold); animation:logoIn .9s cubic-bezier(.2,.9,.25,1) .35s both; }
+  #splash.has-logo #mono { display:none; }
+  @keyframes logoIn { from { opacity:0; transform:scale(.7); filter:blur(6px); } to { opacity:1; transform:none; filter:blur(0); } }
+
+  /* Pangalan ng studio: lumalabas kada letra */
+  #brand { margin:0; display:flex; justify-content:center; padding-left:.34em; font-family:Georgia, "Times New Roman", serif; font-weight:600; font-size:clamp(22px,7vw,30px); letter-spacing:.34em; text-transform:uppercase; color:var(--ink); }
+  #brand span { display:inline-block; opacity:0;
+    animation:letterIn .7s cubic-bezier(.2,.8,.2,1) calc(.55s + var(--i) * .06s) forwards,
+              glint 3.2s ease-in-out calc(1.6s + var(--i) * .09s) infinite; }
+  #brand .sp { width:.6em; }
+  @keyframes letterIn { from { opacity:0; transform:translateY(14px) scale(.9); filter:blur(6px); } to { opacity:1; transform:none; filter:blur(0); } }
+  @keyframes glint { 0%, 60%, 100% { color:var(--ink); } 30% { color:var(--gold); } }
+  .sub { display:flex; align-items:center; gap:12px; margin-top:12px; padding-left:.5em; font-size:11px; letter-spacing:.5em; color:var(--mut); opacity:0; animation:fadeUp .8s ease 1.4s forwards; }
+  .sub::before, .sub::after { content:""; height:1px; width:28px; background:linear-gradient(90deg, transparent, var(--gold)); }
+  .sub::after { transform:scaleX(-1); }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+  /* Loading bar + status */
+  .loader { margin-top:38px; display:flex; flex-direction:column; align-items:center; gap:12px; opacity:0; animation:fadeUp .8s ease 1.2s forwards; }
+  .bar { position:relative; width:min(200px,56vw); height:3px; border-radius:3px; background:var(--ring); overflow:hidden; }
+  .bar i { position:absolute; inset:0; border-radius:3px; transform-origin:left center; transform:scaleX(var(--p,.02)); transition:transform .35s ease; background:linear-gradient(90deg, var(--gold), var(--ink)); }
+  .bar::after { content:""; position:absolute; top:0; bottom:0; width:40%; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform:translateX(-100%); animation:slide 1.4s ease-in-out infinite; }
+  @keyframes slide { to { transform:translateX(260%); } }
+  #status { min-height:16px; font-size:12px; letter-spacing:.08em; color:var(--mut); text-align:center; transition:opacity .22s ease; }
+  #status.sw { opacity:0; }
+
+  #slow { display:none; position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 26px); text-align:center; font-size:13px; color:var(--mut); line-height:1.6; padding:0 24px; z-index:2; }
   #slow a { color:var(--gold); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #splash *, #splash *::before, #splash *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; }
+    .particles { display:none; }
+  }
+
   /* Guhit sa pinaka-taas (status bar area): sumusunod sa kulay ng header ng theme */
   #topbar { position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--top); z-index:4; transition:background .3s ease; }
   #off { display:none; position:fixed; left:0; right:0; top:0; z-index:9; padding:8px 12px; text-align:center; background:#c9343c; color:#fff; font-size:13px; padding-top:calc(8px + env(safe-area-inset-top,0)); }
@@ -60,8 +129,32 @@
 <div id="off">Walang internet — kailangan ng koneksyon para gumana ang Osia Atelier.</div>
 
 <div id="splash">
-  <img id="logo" alt="">
-  <div class="spin"></div>
+  <div class="aura"></div>
+  <div class="particles" id="particles"></div>
+
+  <div class="stage">
+    <div class="emblem">
+      <div class="glow"></div>
+      <div class="ring"></div>
+      <div class="ring r2"></div>
+      <div class="arc"></div>
+      <div class="disc">
+        <img id="logo" alt="">
+        <div id="mono" aria-hidden="true">O</div>
+      </div>
+    </div>
+
+    <h1 id="brand" aria-label="Osia Atelier">
+      <span style="--i:0">O</span><span style="--i:1">S</span><span style="--i:2">I</span><span style="--i:3">A</span><span class="sp" style="--i:4"></span><span style="--i:5">A</span><span style="--i:6">T</span><span style="--i:7">E</span><span style="--i:8">L</span><span style="--i:9">I</span><span style="--i:10">E</span><span style="--i:11">R</span>
+    </h1>
+    <div class="sub">VIDEO EDITOR</div>
+
+    <div class="loader" role="status" aria-live="polite">
+      <div class="bar"><i id="barfill"></i></div>
+      <div id="status">Binubuksan ang studio…</div>
+    </div>
+  </div>
+
   <div id="slow">Matagal ang pag-load…<br><a id="direct" href="#">Buksan nang direkta</a></div>
 </div>
 
@@ -91,10 +184,61 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   var APP_SRC = frame.getAttribute('src');
   $('direct').href = frame.src;
 
-  frame.addEventListener('load', function () {
-    splash.classList.add('hide');
-    setTimeout(function () { splash.style.display = 'none'; }, 450);
-  });
+  /* ---------- Intro / loading screen ---------- */
+  var MIN_SPLASH = 1800;   // pinakamaikling tagal ng intro (ms) para makita ang animation. Gawing 0 kung gusto mo agad.
+  var STATUS = [           // [simula sa % , mensahe]
+    [0,  'Binubuksan ang studio…'],
+    [28, 'Inihahanda ang mga tool…'],
+    [55, 'Kinukuha ang iyong workspace…'],
+    [80, 'Halos handa na…']
+  ];
+  var bar = $('barfill'), st = $('status');
+  var t0s = Date.now(), prog = 2, loaded = false, shown = STATUS[0][1];
+
+  // Lumulutang na alikabok na ginto
+  (function () {
+    var pc = $('particles'), i, e;
+    for (i = 0; i < 16; i++) {
+      e = document.createElement('i');
+      e.style.setProperty('--x', (Math.random() * 100).toFixed(1) + '%');
+      e.style.setProperty('--s', (2 + Math.random() * 3).toFixed(1) + 'px');
+      e.style.setProperty('--d', (7 + Math.random() * 7).toFixed(1) + 's');
+      e.style.setProperty('--dl', '-' + (Math.random() * 10).toFixed(1) + 's');
+      e.style.setProperty('--dx', (Math.random() * 60 - 30).toFixed(0) + 'px');
+      pc.appendChild(e);
+    }
+  })();
+
+  function say(t) {
+    if (t === shown) return;
+    shown = t; st.classList.add('sw');
+    setTimeout(function () { st.textContent = t; st.classList.remove('sw'); }, 220);
+  }
+  function setP(v) { prog = v; bar.style.setProperty('--p', (v / 100).toFixed(3)); }
+
+  var finished = false;
+  function finish() {
+    if (finished) return; finished = true;
+    setTimeout(function () {
+      splash.classList.add('hide');
+      setTimeout(function () { splash.style.display = 'none'; }, 750);
+    }, 550);
+  }
+
+  var tick = setInterval(function () {
+    var elapsed = Date.now() - t0s;
+    if (loaded && elapsed >= MIN_SPLASH) {
+      clearInterval(tick); setP(100); say('Handa na!'); finish(); return;
+    }
+    // Habang naglo-load: dahan-dahang umaabot sa ~92%. Kapag tapos na ang app: mabilis hanggang 100%.
+    prog += ((loaded ? 100 : 92) - prog) * (loaded ? 0.18 : 0.035);
+    setP(prog);
+    var m = STATUS[0][1], k;
+    for (k = 0; k < STATUS.length; k++) { if (prog >= STATUS[k][0]) m = STATUS[k][1]; }
+    say(m);
+  }, 120);
+
+  frame.addEventListener('load', function () { loaded = true; });
   setTimeout(function () { slow.style.display = 'block'; }, 9000);
 
   var off = $('off');
@@ -244,8 +388,9 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     img.src = dataUrl;
   }
 
-  // Ang loading screen ay gumagamit ng BUONG logo (hindi ang square icon na naka-crop)
-  function showLogo(u) { if (u) { logo.src = u; logo.style.display = 'block'; } }
+  // Ang loading screen ay gumagamit ng BUONG logo (hindi ang square icon na naka-crop).
+  // Habang wala pang logo, ang letrang "O" ang ipinapakita.
+  function showLogo(u) { if (u) { logo.src = u; splash.classList.add('has-logo'); } }
 
   // 1) Gamitin agad ang huling naka-save na icon at logo (mabilis)
   var cached = null;
