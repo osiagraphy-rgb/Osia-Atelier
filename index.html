@@ -20,12 +20,16 @@
 <!-- Ang favicon at apple-touch-icon ay pinapalitan ng script sa ibaba ng logo galing sa Apps Script. Ang install icon ay ang file na icon-512.png. -->
 
 <style>
-  /* --pullh = taas ng "pull strip" sa pinaka-taas (dito mo hihilahin pababa para mag-refresh) */
-  :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; --pullh:18px; }
+  :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; }
   html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; overscroll-behavior:none; transition:background .3s ease; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
-  #app { position:fixed; inset:0; box-sizing:border-box; background:var(--bg);
-    padding: calc(env(safe-area-inset-top,0px) + var(--pullh)) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
+  /* Ang app ay naka-"pin" (sticky) sa loob ng isang tagong scroller. Kapag hinila pababa ang app na nasa pinaka-taas na,
+     ang galaw ay napupunta (scroll chaining) sa scroller na ito, at doon natin nasusukat ang hila. Gumagana sa kahit saang parte ng screen. */
+  #scroller { position:fixed; inset:0; overflow-x:hidden; overflow-y:scroll; overscroll-behavior:none; -webkit-overflow-scrolling:touch; scrollbar-width:none; background:var(--bg); }
+  #scroller::-webkit-scrollbar { display:none; width:0; height:0; }
+  #app { position:sticky; top:0; height:100%; box-sizing:border-box; background:var(--bg);
+    padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
+  #spacer { height:150px; }
   iframe#studio { width:100%; height:100%; border:0; display:block; background:var(--bg); }
   @keyframes r { to { transform:rotate(360deg); } }
 
@@ -104,15 +108,11 @@
   }
 
   /* Guhit sa pinaka-taas (status bar area): sumusunod sa kulay ng header ng theme */
-  #topbar { position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--top); z-index:4; transition:background .3s ease; }
+  #topbar { position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--top); z-index:4; pointer-events:none; transition:background .3s ease; }
   #off { display:none; position:fixed; left:0; right:0; top:0; z-index:9; padding:8px 12px; text-align:center; background:#c9343c; color:#fff; font-size:13px; padding-top:calc(8px + env(safe-area-inset-top,0)); }
 
   /* ---------- Pull-to-refresh ---------- */
-  #pull { position:fixed; left:0; right:0; top:env(safe-area-inset-top,0px); height:var(--pullh); background:var(--top); z-index:3;
-    display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
-    transition:background .3s ease; }
-  #pull::after { content:""; width:36px; height:4px; border-radius:4px; background:var(--mut); opacity:.45; }
-  #ptr { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + var(--pullh)); width:38px; height:38px; margin-left:-19px; box-sizing:border-box;
+  #ptr { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 6px); width:38px; height:38px; margin-left:-19px; box-sizing:border-box;
     border-radius:50%; background:var(--top); border:1px solid var(--ring); box-shadow:0 6px 18px rgba(0,0,0,.28);
     display:flex; align-items:center; justify-content:center; z-index:7; pointer-events:none;
     opacity:0; transform:translateY(-46px) scale(.6); will-change:transform,opacity; }
@@ -158,19 +158,21 @@
   <div id="slow">Matagal ang pag-load…<br><a id="direct" href="#">Buksan nang direkta</a></div>
 </div>
 
-<!-- Hilahin pababa ang strip na ito para mag-refresh -->
-<div id="pull" aria-hidden="true"></div>
+<!-- Reload symbol na lalabas lang kapag nag-pull/refresh -->
 <div id="ptr" aria-hidden="true">
   <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
   <div class="ptr-spin"></div>
 </div>
 
+<div id="scroller">
 <div id="app">
   <iframe id="studio"
     title="Osia Atelier"
     src="https://script.google.com/macros/s/AKfycbxYWRhx36kSKuCIStM34VjgvTuwdGRl1KXJthRveJ-x7-XMjN-iE5ZLphO0dUad7TtB/exec"
     allow="fullscreen; autoplay; camera; microphone; display-capture; clipboard-read; clipboard-write; screen-wake-lock; web-share; picture-in-picture; encrypted-media"
     allowfullscreen></iframe>
+</div>
+<div id="spacer"></div>
 </div>
 
 <script>
@@ -245,23 +247,29 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
   addEventListener('online', net); addEventListener('offline', net); net();
 
-  /* ---------- Pull-to-refresh (hila pababa mula sa pinaka-taas) ---------- */
-  // Ni-re-reload lang nito ang app sa loob ng iframe (hindi ang buong page), kaya mabilis at hindi nawawala ang installed-app feel.
+  /* ---------- Pull-to-refresh: gumagana kahit saan sa screen ---------- */
+  // Paano: nakapuwesto ang app sa loob ng tagong #scroller na laging nasa pinaka-ibaba (scrollTop = R).
+  // Kapag hinila mo pababa ang app na nasa pinaka-taas na ang laman, ang galaw ay "nagcha-chain" sa #scroller,
+  // kaya bumababa ang scrollTop nito. Iyon ang sukat ng hila. Pagkatapos bitawan, ibabalik sa R at (kung sapat ang hila) magre-reload.
+  // Ni-re-reload lang ang iframe (hindi ang buong page), kaya mabilis at full-screen pa rin.
   (function () {
-    var pull = $('pull'), ptr = $('ptr');
-    var TH = 64,        // gaano kalayo (pagkatapos ng resistance) bago mag-refresh
+    var ptr = $('ptr'), sc = $('scroller');
+    var R = 150,        // taas ng tagong scroll range (dapat kapareho ng #spacer sa CSS)
+        TH = 64,        // gaano kalayo ang hila (pagkatapos ng resistance) bago mag-refresh
         MAX = 110,      // pinakamalayong abot ng indicator
-        RES = 0.5,      // resistance: kalahati lang ng galaw ng daliri ang sinusundan
+        K = 0.7,        // resistance: bahagi lang ng hila ang sinusundan ng indicator
         OFFSET = 46,    // taas ng nakatagong posisyon ng indicator
-        MIN_SHOW = 700; // minimum na tagal ng spinner para hindi kumurap
-    var startY = 0, dy = 0, pulling = false, busy = false, armed = false, refreshing = false, t0 = 0, safety = 0;
+        MIN_SHOW = 700, // minimum na tagal ng spinner para hindi kumurap
+        SETTLE = 220;   // ms na walang galaw = ituturing na bitaw na ang daliri
+    var pulling = false, busy = false, armed = false, refreshing = false, ignore = false;
+    var y = 0, t0 = 0, safety = 0, settleT = 0;
 
     function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
 
-    function render(y) {
-      var p = Math.min(1, y / TH);
+    function render(v) {
+      var p = Math.min(1, v / TH);
       ptr.style.opacity = String(Math.min(1, p * 1.4));
-      ptr.style.transform = 'translateY(' + (y - OFFSET) + 'px) scale(' + (0.6 + 0.4 * p) + ')';
+      ptr.style.transform = 'translateY(' + (v - OFFSET) + 'px) scale(' + (0.6 + 0.4 * p) + ')';
       var arrow = ptr.firstElementChild;
       if (arrow) arrow.style.transform = 'rotate(' + Math.round(p * 300) + 'deg)';
     }
@@ -271,6 +279,13 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
       ptr.style.opacity = '0';
       ptr.style.transform = 'translateY(' + (-OFFSET) + 'px) scale(.6)';
       setTimeout(function () { ptr.classList.remove('snap'); }, 300);
+    }
+
+    // Ibalik ang scroller sa pinaka-ibaba (hindi binibilang ang scroll event nito)
+    function park() {
+      ignore = true;
+      sc.scrollTop = R;
+      setTimeout(function () { ignore = false; }, 60);
     }
 
     function endRefresh() {
@@ -297,31 +312,37 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     }
     frame.addEventListener('load', endRefresh);
 
-    pull.addEventListener('touchstart', function (e) {
-      if (busy || !e.touches.length) return;
-      startY = e.touches[0].clientY; dy = 0; pulling = true; armed = false;
-      ptr.classList.remove('snap');
-    }, { passive: true });
-
-    pull.addEventListener('touchmove', function (e) {
-      if (!pulling || !e.touches.length) return;
-      var d = e.touches[0].clientY - startY;
-      if (e.cancelable) e.preventDefault();               // iwas native pull-to-refresh/scroll ng browser
-      if (d <= 0) { dy = 0; render(0); return; }
-      dy = Math.min(MAX, d * RES);
-      render(dy);
-      if (dy >= TH && !armed) { armed = true; buzz(); }    // handa na: bitawan para mag-refresh
-      else if (dy < TH && armed) { armed = false; }
-    }, { passive: false });
-
-    function release(cancel) {
+    function settle() {
       if (!pulling) return;
       pulling = false;
-      if (!cancel && dy >= TH) startRefresh(); else hide();
-      dy = 0; armed = false;
+      var go = y >= TH;
+      y = 0; armed = false;
+      if (go) startRefresh(); else hide();
+      park();
     }
-    pull.addEventListener('touchend', function () { release(false); }, { passive: true });
-    pull.addEventListener('touchcancel', function () { release(true); }, { passive: true });
+
+    sc.addEventListener('scroll', function () {
+      if (ignore) return;
+      if (busy) { if (sc.scrollTop !== R) park(); return; }
+      var pulled = R - sc.scrollTop;
+      if (pulled < 3) {                                    // nasa baba (normal) o pabalik na
+        if (pulling) { y = 0; armed = false; render(0); clearTimeout(settleT); settleT = setTimeout(settle, SETTLE); }
+        return;
+      }
+      if (!pulling) { pulling = true; ptr.classList.remove('snap'); }
+      y = Math.min(MAX, pulled * K);
+      render(y);
+      if (y >= TH && !armed) { armed = true; buzz(); }     // handa na: bitawan para mag-refresh
+      else if (y < TH) { armed = false; }
+      clearTimeout(settleT); settleT = setTimeout(settle, SETTLE);
+    }, { passive: true });
+
+    // Siguraduhing laging nasa tamang puwesto ang scroller
+    park();
+    addEventListener('load', park);
+    addEventListener('pageshow', park);
+    addEventListener('resize', function () { if (!pulling && !busy) park(); });
+    addEventListener('orientationchange', function () { setTimeout(function () { if (!pulling && !busy) park(); }, 300); });
   })();
 
   /* ---------- Kulay ng taas (status bar) na sumusunod sa theme ng app ---------- */
