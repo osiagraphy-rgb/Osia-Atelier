@@ -20,11 +20,12 @@
 <!-- Ang favicon at apple-touch-icon ay pinapalitan ng script sa ibaba ng logo galing sa Apps Script. Ang install icon ay ang file na icon-512.png. -->
 
 <style>
-  :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; }
-  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; transition:background .3s ease; }
+  /* --pullh = taas ng "pull strip" sa pinaka-taas (dito mo hihilahin pababa para mag-refresh) */
+  :root { --bg:#0b0d12; --top:#141821; --ink:#ece9e1; --gold:#cdb27a; --mut:#9097a8; --ring:#262c3b; --pullh:18px; }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; overscroll-behavior:none; transition:background .3s ease; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
   #app { position:fixed; inset:0; box-sizing:border-box; background:var(--bg);
-    padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
+    padding: calc(env(safe-area-inset-top,0px) + var(--pullh)) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
   iframe#studio { width:100%; height:100%; border:0; display:block; background:var(--bg); }
   #splash { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:var(--bg); transition:opacity .4s ease; }
   #splash.hide { opacity:0; pointer-events:none; }
@@ -36,6 +37,21 @@
   /* Guhit sa pinaka-taas (status bar area): sumusunod sa kulay ng header ng theme */
   #topbar { position:fixed; left:0; right:0; top:0; height:env(safe-area-inset-top,0px); background:var(--top); z-index:4; transition:background .3s ease; }
   #off { display:none; position:fixed; left:0; right:0; top:0; z-index:9; padding:8px 12px; text-align:center; background:#c9343c; color:#fff; font-size:13px; padding-top:calc(8px + env(safe-area-inset-top,0)); }
+
+  /* ---------- Pull-to-refresh ---------- */
+  #pull { position:fixed; left:0; right:0; top:env(safe-area-inset-top,0px); height:var(--pullh); background:var(--top); z-index:3;
+    display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    transition:background .3s ease; }
+  #pull::after { content:""; width:36px; height:4px; border-radius:4px; background:var(--mut); opacity:.45; }
+  #ptr { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + var(--pullh)); width:38px; height:38px; margin-left:-19px; box-sizing:border-box;
+    border-radius:50%; background:var(--top); border:1px solid var(--ring); box-shadow:0 6px 18px rgba(0,0,0,.28);
+    display:flex; align-items:center; justify-content:center; z-index:7; pointer-events:none;
+    opacity:0; transform:translateY(-46px) scale(.6); will-change:transform,opacity; }
+  #ptr.snap { transition:transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s ease; }
+  #ptr svg { width:20px; height:20px; fill:var(--gold); display:block; }
+  #ptr .ptr-spin { display:none; width:18px; height:18px; border:2.5px solid var(--ring); border-top-color:var(--gold); border-radius:50%; animation:r .8s linear infinite; }
+  #ptr.loading svg { display:none; }
+  #ptr.loading .ptr-spin { display:block; }
 </style>
 </head>
 <body>
@@ -47,6 +63,13 @@
   <img id="logo" alt="">
   <div class="spin"></div>
   <div id="slow">Matagal ang pag-load…<br><a id="direct" href="#">Buksan nang direkta</a></div>
+</div>
+
+<!-- Hilahin pababa ang strip na ito para mag-refresh -->
+<div id="pull" aria-hidden="true"></div>
+<div id="ptr" aria-hidden="true">
+  <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+  <div class="ptr-spin"></div>
 </div>
 
 <div id="app">
@@ -65,6 +88,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var frame = $('studio'), splash = $('splash'), slow = $('slow'), logo = $('logo');
+  var APP_SRC = frame.getAttribute('src');
   $('direct').href = frame.src;
 
   frame.addEventListener('load', function () {
@@ -76,6 +100,85 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   var off = $('off');
   function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
   addEventListener('online', net); addEventListener('offline', net); net();
+
+  /* ---------- Pull-to-refresh (hila pababa mula sa pinaka-taas) ---------- */
+  // Ni-re-reload lang nito ang app sa loob ng iframe (hindi ang buong page), kaya mabilis at hindi nawawala ang installed-app feel.
+  (function () {
+    var pull = $('pull'), ptr = $('ptr');
+    var TH = 64,        // gaano kalayo (pagkatapos ng resistance) bago mag-refresh
+        MAX = 110,      // pinakamalayong abot ng indicator
+        RES = 0.5,      // resistance: kalahati lang ng galaw ng daliri ang sinusundan
+        OFFSET = 46,    // taas ng nakatagong posisyon ng indicator
+        MIN_SHOW = 700; // minimum na tagal ng spinner para hindi kumurap
+    var startY = 0, dy = 0, pulling = false, busy = false, armed = false, refreshing = false, t0 = 0, safety = 0;
+
+    function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
+
+    function render(y) {
+      var p = Math.min(1, y / TH);
+      ptr.style.opacity = String(Math.min(1, p * 1.4));
+      ptr.style.transform = 'translateY(' + (y - OFFSET) + 'px) scale(' + (0.6 + 0.4 * p) + ')';
+      var arrow = ptr.firstElementChild;
+      if (arrow) arrow.style.transform = 'rotate(' + Math.round(p * 300) + 'deg)';
+    }
+
+    function hide() {
+      ptr.classList.add('snap');
+      ptr.style.opacity = '0';
+      ptr.style.transform = 'translateY(' + (-OFFSET) + 'px) scale(.6)';
+      setTimeout(function () { ptr.classList.remove('snap'); }, 300);
+    }
+
+    function endRefresh() {
+      if (!refreshing) return;
+      clearTimeout(safety);
+      var wait = Math.max(0, MIN_SHOW - (Date.now() - t0));
+      setTimeout(function () {
+        refreshing = false; busy = false;
+        ptr.classList.remove('loading');
+        hide();
+      }, wait);
+    }
+
+    function startRefresh() {
+      if (!navigator.onLine) { net(); hide(); return; }   // walang internet: ipakita ang banner, huwag mag-reload
+      busy = true; refreshing = true; t0 = Date.now();
+      ptr.classList.add('snap', 'loading');
+      ptr.style.opacity = '1';
+      ptr.style.transform = 'translateY(' + (TH - OFFSET) + 'px) scale(1)';
+      // I-reload ang iframe
+      frame.removeAttribute('src');
+      frame.setAttribute('src', APP_SRC);
+      safety = setTimeout(endRefresh, 12000);              // kung hindi mag-load, itigil pa rin ang spinner
+    }
+    frame.addEventListener('load', endRefresh);
+
+    pull.addEventListener('touchstart', function (e) {
+      if (busy || !e.touches.length) return;
+      startY = e.touches[0].clientY; dy = 0; pulling = true; armed = false;
+      ptr.classList.remove('snap');
+    }, { passive: true });
+
+    pull.addEventListener('touchmove', function (e) {
+      if (!pulling || !e.touches.length) return;
+      var d = e.touches[0].clientY - startY;
+      if (e.cancelable) e.preventDefault();               // iwas native pull-to-refresh/scroll ng browser
+      if (d <= 0) { dy = 0; render(0); return; }
+      dy = Math.min(MAX, d * RES);
+      render(dy);
+      if (dy >= TH && !armed) { armed = true; buzz(); }    // handa na: bitawan para mag-refresh
+      else if (dy < TH && armed) { armed = false; }
+    }, { passive: false });
+
+    function release(cancel) {
+      if (!pulling) return;
+      pulling = false;
+      if (!cancel && dy >= TH) startRefresh(); else hide();
+      dy = 0; armed = false;
+    }
+    pull.addEventListener('touchend', function () { release(false); }, { passive: true });
+    pull.addEventListener('touchcancel', function () { release(true); }, { passive: true });
+  })();
 
   /* ---------- Kulay ng taas (status bar) na sumusunod sa theme ng app ---------- */
   // bg = canvas, top = header (paper), ink/gold/mut/ring para sa loading screen
