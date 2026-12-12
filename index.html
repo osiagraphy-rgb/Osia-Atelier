@@ -151,11 +151,11 @@
 
     <div class="loader" role="status" aria-live="polite">
       <div class="bar"><i id="barfill"></i></div>
-      <div id="status">Binubuksan ang studio…</div>
+      <div id="status">Opening the studio…</div>
     </div>
   </div>
 
-  <div id="slow">Matagal ang pag-load…<br><a id="direct" href="#">Buksan nang direkta</a></div>
+  <div id="slow">Taking longer than usual…<br><a id="direct" href="#">Open directly</a></div>
 </div>
 
 <!-- Reload symbol na lalabas lang kapag nag-pull/refresh -->
@@ -189,10 +189,10 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   /* ---------- Intro / loading screen ---------- */
   var MIN_SPLASH = 1800;   // pinakamaikling tagal ng intro (ms) para makita ang animation. Gawing 0 kung gusto mo agad.
   var STATUS = [           // [simula sa % , mensahe]
-    [0,  'Binubuksan ang studio…'],
-    [28, 'Inihahanda ang mga tool…'],
-    [55, 'Kinukuha ang iyong workspace…'],
-    [80, 'Halos handa na…']
+    [0,  'Opening the studio…'],
+    [28, 'Preparing your tools…'],
+    [55, 'Loading your workspace…'],
+    [80, 'Almost ready…']
   ];
   var bar = $('barfill'), st = $('status');
   var t0s = Date.now(), prog = 2, loaded = false, shown = STATUS[0][1];
@@ -230,7 +230,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   var tick = setInterval(function () {
     var elapsed = Date.now() - t0s;
     if (loaded && elapsed >= MIN_SPLASH) {
-      clearInterval(tick); setP(100); say('Handa na!'); finish(); return;
+      clearInterval(tick); setP(100); say('Ready!'); finish(); return;
     }
     // Habang naglo-load: dahan-dahang umaabot sa ~92%. Kapag tapos na ang app: mabilis hanggang 100%.
     prog += ((loaded ? 100 : 92) - prog) * (loaded ? 0.18 : 0.035);
