@@ -25,7 +25,7 @@
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); }
   /* Ang app ay naka-"pin" (sticky) sa loob ng isang tagong scroller. Kapag hinila pababa ang app na nasa pinaka-taas na,
      ang galaw ay napupunta (scroll chaining) sa scroller na ito, at doon natin nasusukat ang hila. Gumagana sa kahit saang parte ng screen. */
-  #scroller { position:fixed; inset:0; overflow-x:hidden; overflow-y:scroll; overscroll-behavior:none; -webkit-overflow-scrolling:touch; scrollbar-width:none; background:var(--bg); }
+  #scroller { position:fixed; inset:0; overflow-x:hidden; overflow-y:scroll; overscroll-behavior:none; -webkit-overflow-scrolling:touch; scrollbar-width:none; overflow-anchor:none; background:var(--bg); }
   #scroller::-webkit-scrollbar { display:none; width:0; height:0; }
   #app { position:sticky; top:0; height:100%; box-sizing:border-box; background:var(--bg);
     padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0); }
@@ -196,7 +196,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   ];
   var bar = $('barfill'), st = $('status');
   var t0s = Date.now(), prog = 2, loaded = false, shown = STATUS[0][1];
-  var tick = 0, finT1 = 0, finT2 = 0, slowT = 0, swT = 0;
+  var tick = 0, finT1 = 0, finT2 = 0, slowT = 0, swT = 0, loadT = 0;
 
   // Lumulutang na alikabok na ginto
   (function () {
@@ -247,7 +247,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
 
   // Shows the full intro / loading animation again (used by pull-to-refresh)
   function replaySplash() {
-    clearInterval(tick); clearTimeout(finT1); clearTimeout(finT2); clearTimeout(slowT); clearTimeout(swT);
+    clearInterval(tick); clearTimeout(finT1); clearTimeout(finT2); clearTimeout(slowT); clearTimeout(swT); clearTimeout(loadT);
     t0s = Date.now(); prog = 2; loaded = false; finished = false;
     setP(2);
     shown = STATUS[0][1]; st.textContent = shown; st.classList.remove('sw');
@@ -258,11 +258,13 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     splash.style.display = '';
     runTick();
     slowT = setTimeout(function () { slow.style.display = 'block'; }, 9000);
+    loadT = setTimeout(function () { loaded = true; }, 15000);   // fail-safe: never get stuck on the loading screen
   }
 
   runTick();
   frame.addEventListener('load', function () { loaded = true; });
   slowT = setTimeout(function () { slow.style.display = 'block'; }, 9000);
+  loadT = setTimeout(function () { loaded = true; }, 15000);     // fail-safe: never get stuck on the loading screen
 
   var off = $('off');
   function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
@@ -276,14 +278,15 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   (function () {
     var ptr = $('ptr'), sc = $('scroller');
     var R = 150,        // taas ng tagong scroll range (dapat kapareho ng #spacer sa CSS)
-        TH = 64,        // gaano kalayo ang hila (pagkatapos ng resistance) bago mag-refresh
+        TH = 56,        // gaano kalayo ang hila (pagkatapos ng resistance) bago mag-refresh
         MAX = 110,      // pinakamalayong abot ng indicator
-        K = 0.7,        // resistance: bahagi lang ng hila ang sinusundan ng indicator
+        K = 0.85,        // resistance: bahagi lang ng hila ang sinusundan ng indicator
         OFFSET = 46,    // taas ng nakatagong posisyon ng indicator
         MIN_SHOW = 700, // minimum na tagal ng spinner para hindi kumurap
-        SETTLE = 220;   // ms na walang galaw = ituturing na bitaw na ang daliri
+        SETTLE = 220,   // idle ms after reaching the threshold = finger released
+        SOFT = 700;     // idle ms before a SHORT pull is cancelled (lets you pause mid-pull)
     var pulling = false, busy = false, armed = false, refreshing = false, ignore = false;
-    var y = 0, t0 = 0, safety = 0, settleT = 0;
+    var y = 0, t0 = 0, safety = 0, settleT = 0, lastEv = 0;
 
     function buzz() { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
 
@@ -342,6 +345,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     }
 
     sc.addEventListener('scroll', function () {
+      lastEv = Date.now();
       if (ignore) return;
       if (busy) { if (sc.scrollTop !== R) park(); return; }
       var pulled = R - sc.scrollTop;
@@ -354,7 +358,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
       render(y);
       if (y >= TH && !armed) { armed = true; buzz(); }     // handa na: bitawan para mag-refresh
       else if (y < TH) { armed = false; }
-      clearTimeout(settleT); settleT = setTimeout(settle, SETTLE);
+      clearTimeout(settleT); settleT = setTimeout(settle, y >= TH ? SETTLE : SOFT);
     }, { passive: true });
 
     // Siguraduhing laging nasa tamang puwesto ang scroller
@@ -363,6 +367,13 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     addEventListener('pageshow', park);
     addEventListener('resize', function () { if (!pulling && !busy) park(); });
     addEventListener('orientationchange', function () { setTimeout(function () { if (!pulling && !busy) park(); }, 300); });
+    // Watchdog: if the scroller ever gets left off its resting spot (e.g. the phone ignored park() mid-touch),
+    // there is no room left to pull. Re-park it whenever things are idle.
+    setInterval(function () {
+      if (pulling || busy || Date.now() - lastEv < 500) return;
+      if (Math.abs(sc.scrollTop - R) > 1) park();
+    }, 500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && !pulling && !busy) park(); });
   })();
 
   /* ---------- Kulay ng taas (status bar) na sumusunod sa theme ng app ---------- */
