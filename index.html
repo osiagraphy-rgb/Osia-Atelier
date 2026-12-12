@@ -196,6 +196,7 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   ];
   var bar = $('barfill'), st = $('status');
   var t0s = Date.now(), prog = 2, loaded = false, shown = STATUS[0][1];
+  var tick = 0, finT1 = 0, finT2 = 0, slowT = 0, swT = 0;
 
   // Lumulutang na alikabok na ginto
   (function () {
@@ -214,34 +215,54 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
   function say(t) {
     if (t === shown) return;
     shown = t; st.classList.add('sw');
-    setTimeout(function () { st.textContent = t; st.classList.remove('sw'); }, 220);
+    clearTimeout(swT);
+    swT = setTimeout(function () { st.textContent = t; st.classList.remove('sw'); }, 220);
   }
   function setP(v) { prog = v; bar.style.setProperty('--p', (v / 100).toFixed(3)); }
 
   var finished = false;
   function finish() {
     if (finished) return; finished = true;
-    setTimeout(function () {
+    finT1 = setTimeout(function () {
       splash.classList.add('hide');
-      setTimeout(function () { splash.style.display = 'none'; }, 750);
+      finT2 = setTimeout(function () { splash.style.display = 'none'; }, 750);
     }, 550);
   }
 
-  var tick = setInterval(function () {
-    var elapsed = Date.now() - t0s;
-    if (loaded && elapsed >= MIN_SPLASH) {
-      clearInterval(tick); setP(100); say('Ready!'); finish(); return;
-    }
-    // Habang naglo-load: dahan-dahang umaabot sa ~92%. Kapag tapos na ang app: mabilis hanggang 100%.
-    prog += ((loaded ? 100 : 92) - prog) * (loaded ? 0.18 : 0.035);
-    setP(prog);
-    var m = STATUS[0][1], k;
-    for (k = 0; k < STATUS.length; k++) { if (prog >= STATUS[k][0]) m = STATUS[k][1]; }
-    say(m);
-  }, 120);
+  function runTick() {
+    clearInterval(tick);
+    tick = setInterval(function () {
+      var elapsed = Date.now() - t0s;
+      if (loaded && elapsed >= MIN_SPLASH) {
+        clearInterval(tick); setP(100); say('Ready!'); finish(); return;
+      }
+      // While loading: slowly creeps up to ~92%. Once the app is loaded: quickly fills to 100%.
+      prog += ((loaded ? 100 : 92) - prog) * (loaded ? 0.18 : 0.035);
+      setP(prog);
+      var m = STATUS[0][1], k;
+      for (k = 0; k < STATUS.length; k++) { if (prog >= STATUS[k][0]) m = STATUS[k][1]; }
+      say(m);
+    }, 120);
+  }
 
+  // Shows the full intro / loading animation again (used by pull-to-refresh)
+  function replaySplash() {
+    clearInterval(tick); clearTimeout(finT1); clearTimeout(finT2); clearTimeout(slowT); clearTimeout(swT);
+    t0s = Date.now(); prog = 2; loaded = false; finished = false;
+    setP(2);
+    shown = STATUS[0][1]; st.textContent = shown; st.classList.remove('sw');
+    slow.style.display = 'none';
+    splash.classList.remove('hide');
+    splash.style.display = 'none';
+    void splash.offsetWidth;          // restart every CSS animation from the beginning
+    splash.style.display = '';
+    runTick();
+    slowT = setTimeout(function () { slow.style.display = 'block'; }, 9000);
+  }
+
+  runTick();
   frame.addEventListener('load', function () { loaded = true; });
-  setTimeout(function () { slow.style.display = 'block'; }, 9000);
+  slowT = setTimeout(function () { slow.style.display = 'block'; }, 9000);
 
   var off = $('off');
   function net() { off.style.display = navigator.onLine ? 'none' : 'block'; }
@@ -302,10 +323,9 @@ var ICON_API = 'https://script.google.com/macros/s/AKfycbxqfYqn1uZZgyHxQ9nspPvx-
     function startRefresh() {
       if (!navigator.onLine) { net(); hide(); return; }   // walang internet: ipakita ang banner, huwag mag-reload
       busy = true; refreshing = true; t0 = Date.now();
-      ptr.classList.add('snap', 'loading');
-      ptr.style.opacity = '1';
-      ptr.style.transform = 'translateY(' + (TH - OFFSET) + 'px) scale(1)';
-      // I-reload ang iframe
+      hide();            // the full loading screen takes over, so tuck the pull indicator away
+      replaySplash();    // play the intro / loading animation again
+      // Reload the iframe
       frame.removeAttribute('src');
       frame.setAttribute('src', APP_SRC);
       safety = setTimeout(endRefresh, 12000);              // kung hindi mag-load, itigil pa rin ang spinner
